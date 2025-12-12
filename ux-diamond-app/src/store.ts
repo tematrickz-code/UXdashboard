@@ -1,18 +1,39 @@
 import { create } from 'zustand';
-import { Project, WorkItem, WorkItemType, Phase, WorkItemStatus } from './types';
+import type { Phase, WorkItemStatus, Project, WorkItem, WorkItemType, ViewMode } from './types';
 import { v4 as uuidv4 } from 'uuid';
+import { validateArtifact } from './utils/validation';
 
 interface AppState {
+  // Existing state
   projects: Project[];
   items: WorkItem[];
   activeProjectId: string | null;
   
-  // Actions
+  // New state for Phase 2
+  viewMode: ViewMode;
+  selectedArtifactId: string | null;
+  activePhase: Phase;
+  
+  // Existing actions
   addProject: (project: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) => void;
   addItem: (item: Omit<WorkItem, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateItem: (id: string, updates: Partial<WorkItem>) => void;
   moveItem: (id: string, newPhase: Phase, newStatus?: WorkItemStatus) => void;
   setActiveProject: (id: string) => void;
+  
+  // New actions for Phase 2
+  setViewMode: (mode: ViewMode) => void;
+  setSelectedArtifact: (id: string | null) => void;
+  setActivePhase: (phase: Phase) => void;
+  createProject: (project: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  switchProject: (projectId: string) => void;
+  linkArtifacts: (parentId: string, childId: string) => void;
+  unlinkArtifacts: (parentId: string, childId: string) => void;
+  
+  // Computed selectors
+  getProjectArtifacts: (projectId: string) => WorkItem[];
+  getArtifactChildren: (artifactId: string) => WorkItem[];
+  getArtifactParents: (artifactId: string) => WorkItem[];
 }
 
 const MOCK_PROJECT_ID = 'proj-1';
@@ -95,7 +116,8 @@ const INITIAL_ITEMS: WorkItem[] = [
   },
 ];
 
-export const useStore = create<AppState>((set) => ({
+export const useStore = create<AppState>((set, get) => ({
+  // Existing state
   projects: [
     {
       id: MOCK_PROJECT_ID,
@@ -108,40 +130,141 @@ export const useStore = create<AppState>((set) => ({
   items: INITIAL_ITEMS,
   activeProjectId: MOCK_PROJECT_ID,
 
+  // New state
+  viewMode: 'board',
+  selectedArtifactId: null,
+  activePhase: 'DISCOVER',
+
+  // Existing actions
   addProject: (project) => set((state) => ({
-    projects: [...state.projects, { 
-      ...project, 
-      id: uuidv4(), 
-      createdAt: new Date().toISOString(), 
-      updatedAt: new Date().toISOString() 
+    projects: [...state.projects, {
+      ...project,
+      id: uuidv4(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     }]
   })),
 
   addItem: (item) => set((state) => ({
-    items: [...state.items, { 
-      ...item, 
-      id: uuidv4(), 
-      createdAt: new Date().toISOString(), 
-      updatedAt: new Date().toISOString() 
+    items: [...state.items, {
+      ...item,
+      id: uuidv4(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     }]
   })),
 
-  updateItem: (id, updates) => set((state) => ({
-    items: state.items.map((item) => 
-      item.id === id ? { ...item, ...updates, updatedAt: new Date().toISOString() } : item
-    )
-  })),
+  updateItem: (id, updates) => set((state) => {
+    const updatedItems = state.items.map((item) => {
+      if (item.id === id) {
+        const updated = { ...item, ...updates, updatedAt: new Date().toISOString() };
+        
+        // Validate the updated item
+        const validation = validateArtifact(updated);
+        if (!validation.valid) {
+          console.warn(`Validation errors for item ${id}:`, validation.errors);
+        }
+        if (validation.warnings.length > 0) {
+          console.warn(`Validation warnings for item ${id}:`, validation.warnings);
+        }
+        
+        return updated;
+      }
+      return item;
+    });
+    
+    return { items: updatedItems };
+  }),
 
   moveItem: (id, newPhase, newStatus) => set((state) => ({
-    items: state.items.map((item) => 
-      item.id === id ? { 
-        ...item, 
-        phase: newPhase, 
-        status: newStatus || item.status, 
-        updatedAt: new Date().toISOString() 
+    items: state.items.map((item) =>
+      item.id === id ? {
+        ...item,
+        phase: newPhase,
+        status: newStatus || item.status,
+        updatedAt: new Date().toISOString()
       } : item
     )
   })),
 
   setActiveProject: (id) => set({ activeProjectId: id }),
+
+  // New actions for Phase 2
+  setViewMode: (mode) => set({ viewMode: mode }),
+  
+  setSelectedArtifact: (id) => set({ selectedArtifactId: id }),
+  
+  setActivePhase: (phase) => set({ activePhase: phase }),
+  
+  createProject: (project) => {
+    const newProject = {
+      ...project,
+      id: uuidv4(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    set((state) => ({
+      projects: [...state.projects, newProject],
+      activeProjectId: newProject.id,
+    }));
+  },
+  
+  switchProject: (projectId) => set({ activeProjectId: projectId }),
+  
+  linkArtifacts: (parentId, childId) => set((state) => ({
+    items: state.items.map((item) => {
+      if (item.id === parentId) {
+        return {
+          ...item,
+          childIds: [...item.childIds, childId],
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      if (item.id === childId) {
+        return {
+          ...item,
+          parentIds: [...item.parentIds, parentId],
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return item;
+    }),
+  })),
+  
+  unlinkArtifacts: (parentId, childId) => set((state) => ({
+    items: state.items.map((item) => {
+      if (item.id === parentId) {
+        return {
+          ...item,
+          childIds: item.childIds.filter((id) => id !== childId),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      if (item.id === childId) {
+        return {
+          ...item,
+          parentIds: item.parentIds.filter((id) => id !== parentId),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return item;
+    }),
+  })),
+  
+  // Computed selectors
+  getProjectArtifacts: (projectId) => {
+    return get().items.filter((item) => item.projectId === projectId);
+  },
+  
+  getArtifactChildren: (artifactId) => {
+    const artifact = get().items.find((item) => item.id === artifactId);
+    if (!artifact) return [];
+    return get().items.filter((item) => artifact.childIds.includes(item.id));
+  },
+  
+  getArtifactParents: (artifactId) => {
+    const artifact = get().items.find((item) => item.id === artifactId);
+    if (!artifact) return [];
+    return get().items.filter((item) => artifact.parentIds.includes(item.id));
+  },
 }));

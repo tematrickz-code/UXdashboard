@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import { useStore } from '../store';
-import { Phase, PHASE_CONFIG, WorkItem } from '../types';
+import type { Phase, WorkItem } from '../types';
+import { PHASE_CONFIG } from '../types';
 import { ItemCard } from './ItemCard';
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable } from '@dnd-kit/core';
+import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, useDroppable } from '@dnd-kit/core';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { Plus } from 'lucide-react';

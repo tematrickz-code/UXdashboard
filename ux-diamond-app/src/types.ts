@@ -1,6 +1,6 @@
 export type Phase = 'DISCOVER' | 'DEFINE' | 'DEVELOP' | 'DELIVER';
 
-export type WorkItemType = 
+export type WorkItemType =
   | 'RESEARCH_ACTIVITY'
   | 'INSIGHT'
   | 'PROBLEM_STATEMENT'
@@ -10,6 +10,13 @@ export type WorkItemType =
   | 'OUTCOME_METRIC';
 
 export type WorkItemStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
+
+// New types for enhanced features
+export type ViewMode = 'board' | 'timeline' | 'outcomes';
+
+// Type aliases for compatibility with reference code
+export type ArtifactStatus = WorkItemStatus;
+export type Artifact = WorkItem;
 
 export interface WorkItem {
   id: string;
@@ -27,10 +34,16 @@ export interface WorkItem {
   tags: string[];
   assignees: string[];
   
+  // Optional metrics for outcomes and experiments
+  metrics?: string;
+  
   // Metadata
   createdAt: string;
   updatedAt: string;
 }
+
+// Helper type for creating new work items
+export type CreateWorkItemInput = Omit<WorkItem, 'id' | 'createdAt' | 'updatedAt'>;
 
 export interface Project {
   id: string;

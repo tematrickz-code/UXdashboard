@@ -1,7 +1,8 @@
 import React from 'react';
-import { WorkItem, ITEM_TYPE_CONFIG } from '../types';
-import { 
-  MoreHorizontal, 
+import type { WorkItem } from '../types';
+import { ITEM_TYPE_CONFIG } from '../types';
+import {
+  MoreHorizontal,
   Paperclip,
   Search,
   Lightbulb,
@@ -11,8 +12,6 @@ import {
   PenTool,
   Target
 } from 'lucide-react';
-import { useDraggable } from '@dnd-kit/core';
-import { CSS } from '@dnd-kit/utilities';
 import clsx from 'clsx';
 
 interface ItemCardProps {
@@ -30,26 +29,13 @@ const ICON_MAP: Record<string, React.ElementType> = {
 };
 
 export const ItemCard: React.FC<ItemCardProps> = ({ item }) => {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({
-    id: item.id,
-    data: item,
-  });
-
-  const style = transform ? {
-    transform: CSS.Translate.toString(transform),
-  } : undefined;
-
   const config = ITEM_TYPE_CONFIG[item.type];
   const Icon = ICON_MAP[config.icon] || HelpCircle;
 
   return (
     <div
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
       className={clsx(
-        "bg-white p-3 rounded-lg shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-grab active:cursor-grabbing",
+        "bg-white p-3 rounded-lg shadow-sm border border-slate-200 hover:shadow-md transition-shadow",
         "flex flex-col gap-2 relative group"
       )}
     >
